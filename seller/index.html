@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Seller dashboard | USPH Padala</title>
+<style>
+:root{color-scheme:light dark}
+body{margin:0;font:16px/1.45 system-ui,sans-serif;background:light-dark(#f2f2ef,#0f1826);color:light-dark(#13263b,#eef2f7)}
+main{max-width:860px;margin:0 auto;padding:16px}
+section{background:light-dark(#fff,#1a2739);border-radius:16px;padding:16px;margin-bottom:16px}
+label{display:block;font-weight:600;font-size:14px;margin-bottom:10px}
+input,select,textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:11px;font:inherit;border-radius:10px;border:1px solid #8886;background:light-dark(#fff,#0f1826);color:inherit}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0 12px}
+button{font:inherit;font-weight:700;padding:11px 16px;border:0;border-radius:10px;background:#1c5f9c;color:#fff;cursor:pointer;margin-right:8px}
+button.alt{background:#8883;color:inherit}button:disabled{opacity:.5}
+img{width:80px;height:80px;object-fit:contain;background:#fff;border-radius:10px}
+.line{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid #8884;flex-wrap:wrap}.line div{flex:1;min-width:160px}
+.msg{font-weight:600}a{color:inherit}
+</style></head><body><main>
+<h1>Seller dashboard</h1><p><a href="/">View shop</a> · <a href="/cdn-cgi/access/logout">Sign out</a></p>
+<section><h2>Add from a link</h2>
+<label>Product link<input id="url" type="url" placeholder="https://..."></label>
+<button id="get">Get details</button><p id="ist" class="msg" role="status"></p>
+<details><summary>A store blocked it? Use the bookmark</summary>
+<p>Add a bookmark with this code as its address. Click it on the product page, press Copy product, then paste below.</p>
+<button class="alt" id="bm">Copy bookmark code</button><label>Paste the product<textarea id="paste" rows="2"></textarea></label></details></section>
+<section><h2 id="head">Check and publish</h2><form id="f">
+<label>Supplier link (only you see it)<input id="link" type="url"></label>
+<div class="row"><label>Name<input id="name" required maxlength="120"></label><label>Supplier or brand<input id="brand"></label>
+<label>Category<select id="cat"><option>Paddles<option>Balls<option>Bags<option>Nets<option>Accessories<option>Apparel<option>Other</select></label><label>Estimated arrival<input id="eta" type="date"></label></div>
+<div class="row"><label>Supplier price<input id="cost" type="number" step="0.01" min="0"></label><label>Currency<select id="cur"><option>USD<option>PHP</select></label><label>Selling price (₱)<input id="price" type="number" min="1" required></label></div>
+<div class="row"><label>Pesos per US dollar<input id="rate" type="number" step="0.01"></label><label>Markup %<input id="markup" type="number"></label><label>Shipping per item (₱)<input id="ship" type="number"></label></div>
+<p id="calc"></p>
+<label>Description<textarea id="desc" rows="3" maxlength="300"></textarea></label>
+<label>Sizes or colors, one per line (add " | sold out" if gone)<textarea id="opts" rows="3"></textarea></label>
+<label>Photo<input id="file" type="file" accept="image/*"></label><p><img id="prev" alt="Product photo" hidden></p>
+<button id="pub">Publish to website</button><button type="button" class="alt" id="clear">Clear</button><p id="pst" class="msg" role="status"></p></form></section>
+<section><h2>On your website</h2><div id="list">Loading…</div></section>
+</main>
+<script src="grab.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i), F=["link","name","brand","cat","eta","cost","cur","price","desc"];
+let img="",id="",list=[];
+const api=async(path,method,body)=>{const r=await fetch("api/"+path,method?{method,headers:{"content-type":"application/json"},body:JSON.stringify(body)}:undefined);const t=await r.text();let d;try{d=JSON.parse(t)}catch{throw new Error("Your sign-in may have ended. Reload the page.")}if(!r.ok)throw new Error(d.error||"Something went wrong.");return d};
+const shrink=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const k=Math.min(1,600/Math.max(i.width,i.height)),n=Math.round(Math.max(i.width,i.height)*k),c=document.createElement("canvas");c.width=c.height=n;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,n,n);x.drawImage(i,(n-i.width*k)/2,(n-i.height*k)/2,i.width*k,i.height*k);ok(c.toDataURL("image/jpeg",.8))};i.onerror=no;i.src=src});
+const show=s=>{$("prev").hidden=!s;if(s)$("prev").src=s};
+function calc(){["rate","markup","ship"].forEach(k=>{try{localStorage.setItem("s-"+k,$(k).value)}catch{}});const c=+$("cost").value,r=$("cur").value==="USD"?+$("rate").value:1,e=$("calc");
+ if(!c||!r){e.textContent="Enter the supplier price and peso rate for a suggested price.";return}const v=Math.ceil((c*r*(1+(+$("markup").value||0)/100)+(+$("ship").value||0))/10)*10;
+ e.innerHTML="";const b=document.createElement("button");b.type="button";b.className="alt";b.textContent="Use suggested ₱"+v.toLocaleString();b.onclick=()=>$("price").value=v;e.append(b)}
+function clear(){$("f").reset();img="";id="";show("");$("head").textContent="Check and publish";["rate","markup","ship"].forEach(k=>{try{$(k).value=localStorage.getItem("s-"+k)||""}catch{}});calc()}
+async function fill(d){clear();const cur=String(d.cur||"").toUpperCase(),known=cur==="USD"||cur==="PHP";
+ $("name").value=d.name||"";$("brand").value=d.brand||"";$("desc").value=d.desc||"";$("link").value=d.link||"";
+ if(known){$("cur").value=cur;$("cost").value=d.price||""}
+ $("opts").value=[].concat(d.opts||[]).map(o=>typeof o==="string"?o:o.n+(o.ok?"":" | sold out")).join("\n");
+ if(/^data:image\//.test(d.img))try{img=await shrink(d.img);show(img)}catch{}
+ calc();$("ist").textContent="Filled in below. Check every field, especially the price."+(known?"":" The store price is "+cur+" "+(d.price||"unknown")+", so enter it yourself.")+(img?"":" No photo found, so add one.")}
+$("get").onclick=async()=>{const u=$("url").value.trim();if(!u)return;$("get").disabled=true;$("ist").textContent="Reading the page…";
+ try{await fill(await api("import","POST",{url:u}))}catch(e){$("ist").textContent=e.message;$("link").value=u}$("get").disabled=false};
+$("paste").oninput=e=>{const t=e.target.value.trim();if(!t.startsWith("PADALA1:"))return;try{fill(JSON.parse(t.slice(8)));e.target.value=""}catch{$("ist").textContent="That copy is incomplete. Copy it again."}};
+$("bm").onclick=async()=>{const c="javascript:"+encodeURIComponent("("+grab.toString()+")()");try{await navigator.clipboard.writeText(c);$("bm").textContent="Copied"}catch{prompt("Copy this code",c)}};
+$("file").onchange=async e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f);try{img=await shrink(u);show(img)}catch{$("pst").textContent="That photo could not be read."}URL.revokeObjectURL(u)};
+$("f").oninput=e=>{if(["cost","cur","rate","markup","ship"].includes(e.target.id))calc()};
+$("clear").onclick=clear;
+$("f").onsubmit=async e=>{e.preventDefault();const p={id,img};F.forEach(k=>p[k]=$(k).value);
+ p.opts=$("opts").value.split("\n").map(s=>s.trim()).filter(Boolean).map(s=>({n:s.replace(/\s*\|\s*sold out$/i,""),ok:!/\|\s*sold out$/i.test(s)}));
+ $("pub").disabled=true;try{await api("products","POST",p);clear();$("pst").textContent="Published. It's on your website now.";await load()}catch(x){$("pst").textContent=x.message}$("pub").disabled=false};
+async function load(){const box=$("list");try{list=await api("products")}catch(e){box.textContent=e.message;return}box.textContent=list.length?"":"Nothing published yet. The shop shows sample items until you publish one.";
+ list.forEach(p=>{const l=document.createElement("div");l.className="line";const im=document.createElement("img");im.src=p.img||"data:,";im.alt="";const t=document.createElement("div");t.textContent=p.name+" · ₱"+p.price.toLocaleString();
+  const ed=document.createElement("button");ed.className="alt";ed.textContent="Edit";ed.onclick=()=>{clear();id=p.id;F.forEach(k=>{if(p[k])$(k).value=p[k]});$("opts").value=(p.opts||[]).map(o=>o.n+(o.ok?"":" | sold out")).join("\n");show(p.img);$("head").textContent="Editing: "+p.name;calc();$("f").scrollIntoView()};
+  const rm=document.createElement("button");rm.className="alt";rm.textContent="Remove";rm.onclick=async()=>{if(!confirm("Remove "+p.name+" from your website?"))return;try{await api("products","DELETE",{id:p.id});await load()}catch(e){$("pst").textContent=e.message}};
+  l.append(im,t,ed,rm);box.append(l)})}
+clear();load();
+}
+</script></body></html>

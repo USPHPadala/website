@@ -37,7 +37,7 @@ nav b{background:var(--ball);color:#13263b;border-radius:99px;padding:1px 7px;fo
 <header><div class="w">
 <a class="brand" href="#shop"><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="#e4ef3f"/><g fill="#13263b"><circle cx="10" cy="9" r="2"/><circle cx="19" cy="8" r="2"/><circle cx="7" cy="17" r="2"/><circle cx="15" cy="15" r="2"/><circle cx="23" cy="15" r="2"/><circle cx="12" cy="23" r="2"/><circle cx="20" cy="22" r="2"/></g></svg><span>USPH Padala</span></a>
 <input id="q" type="search" placeholder="Search items" aria-label="Search items">
-<nav aria-label="Main"><a href="#shop">Shop</a><a href="#orders">Orders</a><a href="#cart">Cart<b id="cn"></b></a><a href="#dashboard">Seller<b id="sn"></b></a></nav>
+<nav aria-label="Main"><a href="#shop">Shop</a><a href="#orders">Orders</a><a href="#cart">Cart<b id="cn"></b></a><a href="#dashboard" style="display:none">Seller<b id="sn"></b></a></nav>
 </div></header>
 <style>
 .hero{background:#ffc93c;color:#13263b;overflow:hidden}.hero .w{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:center;gap:20px}.hero p{max-width:40ch;margin-top:14px;font-size:17px}.hero svg{display:block;width:100%;overflow:visible}.hero div div{padding-block:26px}
@@ -130,12 +130,12 @@ let draft={},cat="All",tab="action",sec="orders",ed=null,sheet=null,undo=null,cl
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){toast("This browser could not save that. Try a smaller photo.");return false}}
 function toast(t,u){$("toast").innerHTML="<span>"+esc(t)+"</span>"+(u?'<button data-a="undo">Undo</button>':"");$("toast").hidden=false;clearTimeout(tt);tt=setTimeout(()=>$("toast").hidden=true,u?8000:3500)}
 const P=id=>S.products.find(p=>p.id===id), O=id=>S.orders.find(x=>x.id===id), dep=t=>Math.round(t/2);
-const view=()=>({"#cart":"cart","#orders":"orders","#dashboard":"dashboard"}[location.hash]||"shop");
+const view=()=>({"#cart":"cart","#orders":"orders"}[location.hash]||"shop");
 
 /* product pictures */
 const BG=["#cfe3f4","#e4ef3f","#f6cdb9","#d9d4ee"],FG=["#1c5f9c","#13263b","#c2472f","#5b4a9e"];
 function art(p){
- if(p.img&&/^data:image\//.test(p.img))return'<img class="art" src="'+esc(p.img)+'" alt="">';
+ if(p.img&&/^(data:image\/|\/api\/image\/)/.test(p.img))return'<img class="art" src="'+esc(p.img)+'" alt="">';
  const h=(p.hue||0)%4,b=BG[h],f=FG[h],holes=(x,y,r)=>[[0,0],[-.5,-.35],[.5,-.35],[-.45,.4],[.45,.42],[0,-.7],[0,.72]].map(a=>`<circle cx="${x+a[0]*r}" cy="${y+a[1]*r}" r="${r*.11}" fill="#13263b" opacity=".75"/>`).join(""),
  ball=(x,y,r,c)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/><path d="M${x-r} ${y}a${r} ${r} 0 0 0 ${2*r} 0a${r} ${r*.8} 0 0 1 ${-2*r} 0" fill="#000" opacity=".12"/>${holes(x,y,r)}`,
  pad=(c,t)=>`<g transform="${t}"><rect x="90" y="118" width="20" height="58" rx="7" fill="#13263b"/><path d="M90 134l20-8M90 148l20-8M90 162l20-8" stroke="#fff" opacity=".35" stroke-width="2"/><path d="M62 38q0-18 18-18h40q18 0 18 18v52q0 24-28 34h-20q-28-10-28-34z" fill="${c}"/><path d="M69 42q0-15 14-15h34q14 0 14 15v46q0 18-23 28h-16q-23-10-23-28z" fill="#fff" opacity=".16"/><path d="M76 96l48-54v18l-40 45z" fill="#fff" opacity=".4"/></g>`;
@@ -269,7 +269,8 @@ document.addEventListener("input",e=>{const t=e.target;if(t.id==="a-paste")retur
  if(/^s-/.test(t.id)){S.cfg[t.id.slice(2)]=t.value;save();return}
  if(t.id&&t.type!=="file"){draft[t.id]=t.value;if(/^a-(link|cost|cur)/.test(t.id))calc()}self.claude?.hot?.snapshot?.(()=>({draft,ed,sec,tab,cat}))});
 document.addEventListener("change",async e=>{if(e.target.id!=="a-img"||!e.target.files[0])return;try{const b=await createImageBitmap(e.target.files[0]),n=Math.min(b.width,b.height),c=document.createElement("canvas");c.width=c.height=Math.min(600,n);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,600,600);x.drawImage(b,(b.width-n)/2,(b.height-n)/2,n,n,0,0,c.width,c.width);draft.img=c.toDataURL("image/jpeg",.8);render()}catch(x){toast("That photo could not be read. Try a JPG or PNG.")}});
-addEventListener("hashchange",()=>{render();if(document.activeElement!==$("q"))scrollTo(0,0)});
+fetch("/api/products").then(x=>x.ok?x.json():null).then(l=>{if(!Array.isArray(l))return;if(l.length){S.products=l;S.remote=true}else if(S.remote){S.products=seedP();S.remote=false}else return;S.cart=S.cart.filter(c=>P(c.id));save();render()}).catch(()=>{});
+addEventListener("hashchange",()=>{if(location.hash==="#dashboard"){location.href="/seller/";return}render();if(document.activeElement!==$("q"))scrollTo(0,0)});
 const start=d=>{if(d&&d.draft){draft=d.draft;ed=d.ed;sec=d.sec;tab=d.tab;cat=d.cat}render()};
 render();self.claude?.hot?.ready?self.claude.hot.ready(start):0;
 }
